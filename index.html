@@ -42,11 +42,20 @@ function rewind(signal){
 function finish(j,message){
   if(job!==j||j.ending)return;
   j.ending=true;j.message=message;j.control.abort();v.pause();
-  if(j.recorder&&j.recorder.state!=='inactive'){try{j.recorder.stop();return}catch(e){j.message=j.message||e.message}}
+  if(j.recorder&&j.recorder.state!=='inactive'){
+    if(!message){
+      // Give the recorder time to deliver its final chunk before unlocking.
+      j.stopTimer=setTimeout(()=>{j.message='The browser did not finish the export. Try again with this screen open.';complete(j)},5000);
+    }
+    try{j.recorder.stop();if(!message)return}catch(e){j.message=j.message||e.message||'Could not stop recording.'}
+  }
+  // Interrupted recordings are discarded immediately; recorder events can be suspended.
   complete(j)
 }
 function complete(j){
   if(job!==j)return;
+  clearTimeout(j.stopTimer);
+  if(j.recorder)j.recorder.ondataavailable=j.recorder.onstop=j.recorder.onerror=null;
   for(const track of j.stream?.getTracks()||[])track.stop();
   job=null;syncControls();
   if(j.message){$('status').textContent=j.message;return}
@@ -85,4 +94,10 @@ $('export').onclick=async()=>{
 };
 v.onended=()=>{queueFrame();if(job)finish(job)};
 $('cancel').onclick=()=>{if(job)finish(job,'Export cancelled')};
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&job){
+    if(job.ending){job.message='Export interrupted when this screen was hidden. Keep it open while exporting.';complete(job)}
+    else finish(job,'Export interrupted when this screen was hidden. Keep it open while exporting.')
+  }
+});
 </script></body></html>
