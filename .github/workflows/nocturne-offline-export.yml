@@ -1,0 +1,92 @@
+name: NOCTURNE offline export QA
+on:
+  push:
+    branches: [qa/nocturne-offline-export]
+    paths: [.github/workflows/nocturne-offline-export.yml]
+permissions:
+  contents: read
+jobs:
+  offline-export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify local Chrome recording and recovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=360x640:rate=30 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 3 -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart fixture.mp4
+          cat > test.cjs <<'NODE_EOF'
+          const {spawn}=require('child_process'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
+          const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+          const dir=process.cwd(), profile=path.join(dir,'profile');
+          const chrome=spawn(process.env.CHROME_BIN,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--disable-component-update','--no-first-run','--autoplay-policy=no-user-gesture-required','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+          async function poll(fn,ms=13000){const end=Date.now()+ms;while(Date.now()<end){const v=await fn();if(v)return v;await sleep(100);}throw Error('timed out');}
+          let sock;
+          (async()=>{
+           const port=await poll(()=>{try{return +(fs.readFileSync(path.join(profile,'DevToolsActivePort'),'utf8').split('\n')[0])}catch{return 0}});
+           const targets=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+           sock=new WebSocket(targets.find(x=>x.type==='page').webSocketDebuggerUrl);
+           await new Promise((res,rej)=>{sock.onopen=res;sock.onerror=rej});let id=0;const waits=new Map();
+           sock.onmessage=({data})=>{const m=JSON.parse(data);if(waits.has(m.id)){const [res,rej]=waits.get(m.id);waits.delete(m.id);m.error?rej(Error(m.error.message)):res(m.result)}};
+           const cmd=(method,params)=>new Promise((res,rej)=>{const n=++id;waits.set(n,[res,rej]);sock.send(JSON.stringify({id:n,method,params}));});
+           const ev=async(expression)=>{const r=await cmd('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description??r.exceptionDetails.text);return r.result.value;};
+           await cmd('Page.navigate',{url:'file://'+path.join(dir,'index.html')});
+           await poll(()=>ev("document.getElementById('status')?.textContent"));
+           const state=()=>ev("({status:document.getElementById('status').textContent,busy:document.getElementById('export').disabled,save:document.getElementById('download').href})");
+           const b64=fs.readFileSync('fixture.mp4').toString('base64');
+           await ev('(()=>{const f=new File([Uint8Array.from(atob('+JSON.stringify(b64)+'),c=>c.charCodeAt(0))],"fixture.mp4",{type:"video/mp4"});const dt=new DataTransfer();dt.items.add(f);const el=document.getElementById("file");el.files=dt.files;el.dispatchEvent(new Event("change"));})()');
+           await poll(async()=>{const s=await state();if(s.status.includes('Cannot decode'))throw Error(s.status);return s.status.startsWith('Ready.')});
+           await ev("document.getElementById('export').click()");
+           const done=await poll(async()=>{const s=await state();if(/error|unsupported|produced no|interrupted/i.test(s.status))throw Error(s.status);return s.status.startsWith('Export complete')&&s});
+           assert(done.save.startsWith('blob:'));assert.equal(done.busy,false);
+           const media=await ev("(async()=>{const r=await fetch(document.getElementById('download').href);const ar=new Uint8Array(await r.arrayBuffer());let s='';for(let i=0;i<ar.length;i+=16384)s+=String.fromCharCode(...ar.subarray(i,i+16384));return {type:r.headers.get('content-type'),b64:btoa(s)};})()");
+           fs.writeFileSync('encoded.media',Buffer.from(media.b64,'base64'));console.log('Browser completed encode:',media.type);
+           await ev("document.getElementById('export').click()");
+           await poll(async()=>(await state()).status.startsWith('Exporting'));
+           await ev("document.getElementById('cancel').click()");
+           const cancelled=await poll(async()=>{const s=await state();return !s.busy&&s.status==='Export cancelled'&&s});
+           assert.equal(cancelled.save,done.save);console.log('Cancel restored controls and retained previous export');
+           await ev("document.getElementById('export').click()");
+           await poll(async()=>(await state()).status.startsWith('Exporting'));
+           await ev("Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden;");
+           const interrupted=await poll(async()=>{const s=await state();return !s.busy&&s.status.startsWith('Export interrupted')&&s});
+           assert.equal(interrupted.save,done.save);console.log('Visibility interruption restored controls and retained previous export');
+          })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{sock?.close();chrome.kill()});
+          NODE_EOF
+          node test.cjs
+          ffprobe -v error -show_format -show_streams -of json encoded.media > probe.json
+          node <<'CHECK_EOF'
+          const assert=require('node:assert/strict');
+          const report=require('./probe.json');
+          const video=report.streams.find(s=>s.codec_type==='video');
+          const audio=report.streams.find(s=>s.codec_type==='audio');
+          assert(video && audio,'missing video or audio');
+          assert.equal(video.width*16,video.height*9,'expected portrait 9:16');
+          const duration=Number(report.format.duration??video.duration);
+          if(Number.isFinite(duration))assert(duration>2.25&&duration<4.25,'unexpected duration '+duration);
+          console.log('Export:',video.codec_name,audio.codec_name,video.width+'x'+video.height,duration||'(duration not tagged)');
+          CHECK_EOF
+          ffmpeg -hide_banner -v info -i encoded.media -vn -af volumedetect -f null - 2>vol.txt
+          python3 - <<'PY_EOF'
+          import re
+          match=re.search(r'mean_volume:\s+([\d.-]+) dB',open('vol.txt').read())
+          assert match and -50 < float(match.group(1)) < 0, 'missing test tone'
+          print('Decoded tone mean:',match.group(1),'dB')
+          PY_EOF
+          ffmpeg -hide_banner -loglevel error -i encoded.media -an -vf 'fps=2,scale=32:32' -f framemd5 frames.txt
+          python3 - <<'PY_EOF'
+          rows=[line.strip().split(',')[-1].strip() for line in open('frames.txt') if not line.startswith('#') and line.strip()]
+          assert len(rows)>=4 and len(set(rows))>=3, 'video did not animate for expected duration'
+          print('Decoded moving frames:',len(rows), 'unique:',len(set(rows)))
+          PY_EOF
