@@ -1,5 +1,5 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>NOCTURNE</title><link rel="icon" type="image/png" href="./3CA53F3B-D783-4921-85A1-E1F8AB92B10D.png?v=2"><link rel="apple-touch-icon" href="./3CA53F3B-D783-4921-85A1-E1F8AB92B10D.png?v=2"><meta property="og:image" content="https://nate858242.github.io/NOCTURNE/3CA53F3B-D783-4921-85A1-E1F8AB92B10D.png"><meta name="apple-mobile-web-app-title" content="NOCTURNE"><style>*{box-sizing:border-box}body{margin:0;background:#0c0c10;color:#eee;font:14px system-ui}main{max-width:680px;margin:auto;padding:18px 16px 40px}header{display:flex;justify-content:space-between;align-items:center}h1{font-size:23px;letter-spacing:5px;margin:0}small{color:#9b969f}button,select,.file{background:#24212a;border:1px solid #39333e;color:white;border-radius:10px;padding:12px;font:inherit}button:disabled{opacity:.4}.file{display:inline-block;background:#9e233b}canvas{width:100%;max-height:52vh;object-fit:contain;background:#050507;display:block;border-radius:12px}section{background:#17151c;border:1px solid #29252f;border-radius:14px;padding:14px;margin-top:12px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row button{flex:1}label.control{display:grid;grid-template-columns:100px 1fr 35px;align-items:center;margin:12px 0}input[type=range]{width:100%;accent-color:#e24b63}#presets{display:flex;gap:7px;overflow:auto}#presets button{white-space:nowrap}button.active{border-color:#ed526a;background:#552333}#status{min-height:20px;color:#c4a5ac}a{color:#ff8ca0}video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}#seek{margin:10px 0}</style></head><body><main><header><div><h1>NOCTURNE</h1><small>ANALOG HORROR STUDIO</small></div><label class="file">Import<input id="file" type="file" accept="video/*" hidden></label></header><section><canvas id="canvas" width="720" height="1280"></canvas><video id="video" playsinline preload="metadata"></video><input id="seek" type="range" min="0" max="1" step=".01" value="0" aria-label="Video position" disabled><div class="row"><button id="play" disabled>Play</button><small id="time">00:00 / 00:00</small><select id="ratio" aria-label="Video aspect ratio"><option value="9:16">9:16</option><option value="16:9">16:9</option><option value="1:1">1:1</option><option value="original">Original</option></select></div></section><section><small>FILM STOCK / PRESETS</small><div id="presets"></div><label class="control">Intensity<input id="intensity" type="range" min="0" max="100" value="75"><span></span></label><label class="control">Grain<input id="grain" type="range" min="0" max="100" value="30"><span></span></label><label class="control">Distortion<input id="glitch" type="range" min="0" max="100" value="20"><span></span></label><label class="control">Vignette<input id="vignette" type="range" min="0" max="100" value="50"><span></span></label><label><input id="rec" type="checkbox" checked> REC / timestamp overlay</label></section><section><div class="row"><button id="export" disabled>Export video</button><button id="cancel" hidden>Cancel</button></div><p id="status" role="status">Import a video to begin. Processing stays on your device.</p><a id="download" hidden>Save edited video</a></section></main><script>
-const $=x=>document.getElementById(x),v=$('video'),c=$('canvas'),g=c.getContext('2d'),tmp=document.createElement('canvas'),tg=tmp.getContext('2d',{willReadFrequently:true});let preset='VHS',url,output,loaded=false,job=null,ac,source,dest,raf=0;const controls=['file','ratio','play','seek','intensity','grain','glitch','vignette','rec','export'];function syncControls(){for(const id of controls)$(id).disabled=!!job||(!loaded&&['play','seek','export'].includes(id));for(const button of $('presets').children)button.disabled=!!job;$('cancel').hidden=!job}function queueFrame(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw();if(loaded&&!v.paused&&!v.ended)queueFrame()})}const presets=['Clean','VHS','Night vision','Infrared','Found footage','Glitch','Monochrome','Cinematic','Paranormal','Tape damage','Security cam','Analog nightmare'];for(const p of presets){let b=document.createElement('button');b.textContent=p;b.className=p===preset?'active':'';b.onclick=()=>{preset=p;for(let x of $('presets').children)x.classList.toggle('active',x===b);queueFrame()};$('presets').append(b)}for(let id of ['intensity','grain','glitch','vignette']){let e=$(id);e.oninput=()=>{e.nextElementSibling.textContent=e.value;queueFrame()};e.nextElementSibling.textContent=e.value}function size(){let r=$('ratio').value,ar=r==='original'?(v.videoWidth/v.videoHeight||9/16):r==='9:16'?9/16:r==='16:9'?16/9:1;c.width=ar>1?1280:720;c.height=Math.round(c.width/ar);if(c.height>1280){c.width=Math.round(c.width*1280/c.height);c.height=1280}tmp.width=320;tmp.height=Math.round(320/ar)}size();
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>NOCTURNE</title><link rel="icon" type="image/png" href="./3CA53F3B-D783-4921-85A1-E1F8AB92B10D.png?v=2"><link rel="apple-touch-icon" href="./3CA53F3B-D783-4921-85A1-E1F8AB92B10D.png?v=2"><meta property="og:image" content="https://nate858242.github.io/NOCTURNE/3CA53F3B-D783-4921-85A1-E1F8AB92B10D.png"><meta name="apple-mobile-web-app-title" content="NOCTURNE"><style>*{box-sizing:border-box}body{margin:0;background:#0c0c10;color:#eee;font:14px system-ui}main{max-width:680px;margin:auto;padding:18px 16px 40px}header{display:flex;justify-content:space-between;align-items:center}h1{font-size:23px;letter-spacing:5px;margin:0}small{color:#9b969f}button,select,.file{background:#24212a;border:1px solid #39333e;color:white;border-radius:10px;padding:12px;font:inherit}button:disabled{opacity:.4}.file{display:inline-block;background:#9e233b}canvas{width:100%;max-height:52vh;object-fit:contain;background:#050507;display:block;border-radius:12px}section{background:#17151c;border:1px solid #29252f;border-radius:14px;padding:14px;margin-top:12px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row button{flex:1}label.control{display:grid;grid-template-columns:100px 1fr 35px;align-items:center;margin:12px 0}input[type=range]{width:100%;accent-color:#e24b63}#presets{display:flex;gap:7px;overflow:auto}#presets button{white-space:nowrap}button.active{border-color:#ed526a;background:#552333}#status{min-height:20px;color:#c4a5ac}a{color:#ff8ca0}video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}#seek{margin:10px 0}</style></head><body><main><header><div><h1>NOCTURNE</h1><small>ANALOG HORROR STUDIO</small></div><label class="file">Import<input id="file" type="file" accept="video/*" hidden></label></header><section><canvas id="canvas" width="720" height="1280"></canvas><video id="video" playsinline preload="metadata"></video><input id="seek" type="range" min="0" max="1" step=".01" value="0" aria-label="Video position" disabled><div class="row"><button id="play" disabled>Play</button><small id="time">00:00 / 00:00</small><select id="ratio" aria-label="Video aspect ratio"><option value="9:16">9:16</option><option value="16:9">16:9</option><option value="1:1">1:1</option><option value="original">Original</option></select></div></section><section><small>FILM STOCK / PRESETS</small><div id="presets"></div><label class="control">Intensity<input id="intensity" type="range" min="0" max="100" value="75"><span></span></label><label class="control">Grain<input id="grain" type="range" min="0" max="100" value="30"><span></span></label><label class="control">Distortion<input id="glitch" type="range" min="0" max="100" value="20"><span></span></label><label class="control">Vignette<input id="vignette" type="range" min="0" max="100" value="50"><span></span></label><label><input id="rec" type="checkbox" checked> REC / timestamp overlay</label></section><section><div class="row"><button id="export" disabled>Export video</button><button id="cancel" hidden>Cancel</button></div><p id="status" role="status">Import a video to begin. Processing stays on your device.</p><button id="share" type="button" hidden>Share video</button> <a id="download" hidden>Save edited video</a></section></main><script>
+const $=x=>document.getElementById(x),v=$('video'),c=$('canvas'),g=c.getContext('2d'),tmp=document.createElement('canvas'),tg=tmp.getContext('2d',{willReadFrequently:true});let preset='VHS',url,output,outputFile,loaded=false,job=null,ac,source,dest,raf=0;const controls=['file','ratio','play','seek','intensity','grain','glitch','vignette','rec','export'];function syncControls(){for(const id of controls)$(id).disabled=!!job||(!loaded&&['play','seek','export'].includes(id));for(const button of $('presets').children)button.disabled=!!job;$('cancel').hidden=!job;$('share').disabled=!!job}function queueFrame(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw();if(loaded&&!v.paused&&!v.ended)queueFrame()})}const presets=['Clean','VHS','Night vision','Infrared','Found footage','Glitch','Monochrome','Cinematic','Paranormal','Tape damage','Security cam','Analog nightmare'];for(const p of presets){let b=document.createElement('button');b.textContent=p;b.className=p===preset?'active':'';b.onclick=()=>{preset=p;for(let x of $('presets').children)x.classList.toggle('active',x===b);queueFrame()};$('presets').append(b)}for(let id of ['intensity','grain','glitch','vignette']){let e=$(id);e.oninput=()=>{e.nextElementSibling.textContent=e.value;queueFrame()};e.nextElementSibling.textContent=e.value}function size(){let r=$('ratio').value,ar=r==='original'?(v.videoWidth/v.videoHeight||9/16):r==='9:16'?9/16:r==='16:9'?16/9:1;c.width=ar>1?1280:720;c.height=Math.round(c.width/ar);if(c.height>1280){c.width=Math.round(c.width*1280/c.height);c.height=1280}tmp.width=320;tmp.height=Math.round(320/ar)}size();
 $('ratio').onchange=()=>{if(!job){size();queueFrame()}};
 $('rec').onchange=queueFrame;
 $('file').onchange=()=>{
@@ -52,6 +52,37 @@ function finish(j,message){
   // Interrupted recordings are discarded immediately; recorder events can be suspended.
   complete(j)
 }
+function canShareVideo(file){
+  try{return !!file&&typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files:[file]})}catch{return false}
+}
+$('share').onclick=async()=>{
+  if(job||!canShareVideo(outputFile))return;
+  try{await navigator.share({files:[outputFile]})}catch(e){
+    if(e.name!=='AbortError')$('status').textContent='Could not share this video. Use Save edited video instead.'
+  }
+};
+function startRecorder(j){
+  const types=['video/mp4;codecs=avc1.42001f,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm',''];
+  let lastError;
+  for(const mimeType of types){
+    let recorder;
+    try{
+      if(mimeType&&typeof MediaRecorder.isTypeSupported==='function'&&!MediaRecorder.isTypeSupported(mimeType))continue;
+      recorder=new MediaRecorder(j.stream,{...(mimeType?{mimeType}:{}),videoBitsPerSecond:5000000});
+      j.recorder=recorder;
+      recorder.ondataavailable=e=>{if(job===j&&j.recorder===recorder&&e.data.size)j.chunks.push(e.data)};
+      recorder.onstop=()=>{if(j.recorder===recorder)complete(j)};
+      recorder.onerror=()=>{if(j.recorder===recorder)finish(j,'The browser stopped recording. Try a shorter clip or another browser.')};
+      recorder.start(500);return;
+    }catch(e){
+      lastError=e;
+      j.recorder=null;
+      if(recorder){recorder.ondataavailable=recorder.onstop=recorder.onerror=null;if(recorder.state!=='inactive'){try{recorder.stop()}catch{}}}
+      j.chunks.length=0;
+    }
+  }
+  throw lastError||Error('No compatible video recording format');
+}
 function complete(j){
   if(job!==j)return;
   clearTimeout(j.stopTimer);
@@ -61,10 +92,15 @@ function complete(j){
   if(j.message){$('status').textContent=j.message;return}
   if(!j.chunks.length){$('status').textContent='Export produced no video.';return}
   const type=j.recorder.mimeType||j.chunks[0].type||'video/webm';
+  const mediaType=type.split(';')[0].trim().toLowerCase();
+  const name='NOCTURNE-'+Date.now()+(mediaType==='video/mp4'?'.mp4':'.webm');
+  const file=new File(j.chunks,name,{type:mediaType});
+  const next=URL.createObjectURL(file);
   if(output)URL.revokeObjectURL(output);
-  output=URL.createObjectURL(new Blob(j.chunks,{type}));
-  const a=$('download');a.textContent='Save edited video';a.href=output;a.download='NOCTURNE-'+Date.now()+(type.includes('mp4')?'.mp4':'.webm');a.hidden=false;
-  $('status').textContent='Export complete. Tap Save edited video.'
+  output=next;outputFile=file;
+  const a=$('download');a.textContent='Save edited video';a.href=output;a.download=name;a.hidden=false;
+  const sharing=canShareVideo(file);$('share').hidden=!sharing;
+  $('status').textContent=sharing?'Export complete. Share or save your video.':'Export complete. Tap Save edited video.'
 }
 $('export').onclick=async()=>{
   if(!loaded||job)return;
@@ -82,12 +118,7 @@ $('export').onclick=async()=>{
     draw();
     j.stream=c.captureStream(30);
     for(const track of dest.stream.getAudioTracks())j.stream.addTrack(track.clone());
-    const mime=['video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));
-    j.recorder=new MediaRecorder(j.stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:5000000});
-    j.recorder.ondataavailable=e=>{if(e.data.size)j.chunks.push(e.data)};
-    j.recorder.onstop=()=>complete(j);
-    j.recorder.onerror=()=>finish(j,'The browser stopped recording. Try a shorter clip or another browser.');
-    j.recorder.start(500);
+    startRecorder(j);
     await v.play();
     if(job===j&&!j.ending)$('status').textContent='Exporting in real time. Keep this screen open.'
   }catch(e){finish(j,'Export error: '+e.message)}
